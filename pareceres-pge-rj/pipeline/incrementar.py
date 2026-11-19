@@ -28,6 +28,12 @@ import time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 NOVOS = os.path.join(AQUI, "novos.txt")
 
+# A escolha do interpretador mora na raiz, nao aqui: os tres scripts que
+# lancam filhos precisam dela, e tres copias da mesma logica foi o que
+# produziu os defeitos de indexacao da vez passada.
+sys.path.insert(0, os.path.dirname(AQUI))
+from interprete import anunciar, interpretador  # noqa: E402
+
 ETAPAS = [
     ("PDFs que faltam", "baixar_resto.py", []),
     ("fichas dos novos", "indexar_total.py", ["--novos"]),
@@ -59,6 +65,9 @@ def main():
         if a.startswith("--de="):
             de = int(a.split("=", 1)[1])
 
+    python = interpretador()
+    anunciar(python)
+
     inicio = time.time()
     for i, (rotulo, script, args) in enumerate(ETAPAS, 1):
         if i < de:
@@ -74,7 +83,7 @@ def main():
         # antivirus segurando o arquivo, nao defeito do banco. Derrubar sete
         # etapas por causa disso e desperdicio; insistir uma vez, nao.
         for tentativa in (1, 2):
-            r = subprocess.run([sys.executable, "-u", os.path.join(AQUI, script)] + args,
+            r = subprocess.run([python, "-u", os.path.join(AQUI, script)] + args,
                                cwd=AQUI, text=True, encoding="utf-8", errors="replace")
             if r.returncode == 0:
                 break

@@ -23,6 +23,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from interprete import anunciar, interpretador
+
 RAIZ = Path(__file__).resolve().parent
 CONSTRUCAO = RAIZ / "build" / "mcpb"
 DESTINO = RAIZ / "dist" / "pareceres-pge-rj.mcpb"
@@ -255,16 +257,26 @@ def empacotar(python: str | None = None) -> int:
                     ignore=shutil.ignore_patterns("__pycache__"))
     (servidor / "main.py").write_text(ENTRADA, encoding="utf-8")
 
+    python = interpretador()
+    anunciar(python)
     for versao in VERSOES:
         marca = "py" + versao.replace(".", "")
         print(f"Instalando as dependências para Python {versao}…")
         r = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--quiet",
+            [python, "-m", "pip", "install", "--quiet",
              "--target", str(servidor / "lib" / marca),
              "--python-version", versao, "--only-binary=:all:", "mcp>=1.28,<2"],
             capture_output=True, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
-            print(f"  aviso: sem pacotes para {versao}, seguindo sem ela.")
+            # O aviso antigo dizia só "sem pacotes para 3.12", e mandava olhar
+            # o PyPI. A causa podia estar aqui dentro — interpretador que não
+            # se consegue lançar, rede, cache corrompido. Agora o motivo vem
+            # junto: diagnóstico que aponta para o lugar errado custa mais
+            # caro do que erro nenhum.
+            print(f"  aviso: nada empacotado para {versao}. O pip disse:")
+            for linha in ((r.stderr or r.stdout or "(silêncio)").strip()
+                          .splitlines()[-4:]):
+                print("    " + linha)
             shutil.rmtree(servidor / "lib" / marca, ignore_errors=True)
 
     disponiveis = sorted(p.name for p in (servidor / "lib").glob("py*"))

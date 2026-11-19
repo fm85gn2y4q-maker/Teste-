@@ -15,6 +15,9 @@ import time
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
+sys.path.insert(0, os.path.dirname(AQUI))
+from interprete import anunciar, interpretador  # noqa: E402
+
 ETAPAS = [
     ("fichas do acervo inteiro", "indexar_total.py"),
     ("paginas, conclusao e citacoes", "passada2.py"),
@@ -26,13 +29,15 @@ ETAPAS = [
 
 
 def main():
+    python = interpretador()
+    anunciar(python)
     inicio = time.time()
     for i, (rotulo, script) in enumerate(ETAPAS, 1):
         print("\n" + "=" * 70, flush=True)
         print("[%d/%d] %s  (%s)" % (i, len(ETAPAS), rotulo, script), flush=True)
         print("=" * 70, flush=True)
         t0 = time.time()
-        r = subprocess.run([sys.executable, "-u", os.path.join(AQUI, script)],
+        r = subprocess.run([python, "-u", os.path.join(AQUI, script)],
                            cwd=AQUI, text=True, encoding="utf-8", errors="replace")
         if r.returncode != 0:
             print("\nFALHOU em %s (codigo %d). Parando." % (script, r.returncode),
