@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -118,7 +119,12 @@ MANIFESTO = {
         "type": "python",
         "entry_point": "server/main.py",
         "mcp_config": {
-            "command": "python",
+            # Preenchido por `fixar_interpretador`. NÃO pode sair como
+            # "python": quem sobe o servidor é o Claude Desktop, e o PATH dele
+            # não é o do terminal. O sintoma é péssimo — o empacotamento
+            # passa, o .mcpb instala, e a extensão simplesmente não abre, sem
+            # erro em lugar nenhum que se pense em olhar.
+            "command": "@INTERPRETADOR@",
             "args": ["${__dirname}/server/main.py"],
             "env": {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
         },
@@ -219,29 +225,90 @@ def conferir_interpretador(exe: str) -> bool:
     return False
 
 
-def empacotar(python: str | None = None) -> int:
-    if python:
-        if not Path(python).exists():
-            print(f"Interpretador não encontrado: {python}", file=sys.stderr)
-            return 1
-        print("Conferindo o interpretador escolhido…")
-        if not conferir_interpretador(python):
-            return 1
-        comando = sem_espacos(python)
+def candidatos() -> list[str]:
+    """Interpretadores desta máquina, os de fora da Store primeiro.
+
+    A ordem é deliberada e vem de duas avarias já pagas:
+
+    - Python da Microsoft Store **realoca** quando a Store atualiza o pacote
+      MSIX, e o caminho absoluto gravado no manifesto deixa de existir. Já
+      derrubou as extensões acervo-cnj e manual-tcu-licitacoes de uma vez. As
+      instalações em `AppData/Local/Programs/Python` não sofrem isso.
+    - O atalho da Store em `AppData/.../WindowsApps` nem é arquivo: serve ao
+      shell e falha no `CreateProcess`.
+
+    Por isso: fora da Store na frente, `WindowsApps` por último, e nunca o
+    nome solto "python".
+    """
+    achados: list[str] = []
+    r = subprocess.run(["py", "-0p"], capture_output=True, text=True)
+    # A linha é " -V:3.13 *        C:\\...\\python.exe". Não se divide por
+    # ":" — o próprio caminho tem um. Pega-se o caminho pelo que ele é:
+    # letra de unidade até um .exe no fim da linha.
+    for linha in (r.stdout or "").splitlines():
+        m = re.search(r"[A-Za-z]:\\.*\.exe\s*$", linha)
+        if not m:
+            continue
+        caminho = m.group(0).strip()
+        if Path(caminho).exists() and caminho not in achados:
+            achados.append(caminho)
+    # O interpretador que está rodando agora também serve de candidato, desde
+    # que seja lançável (ver interprete.py).
+    atual = interpretador()
+    if atual not in achados:
+        achados.append(atual)
+    fora_da_store = [c for c in achados if "windowsapps" not in c.lower()]
+    da_store = [c for c in achados if "windowsapps" in c.lower()]
+    return fora_da_store + da_store
+
+
+def fixar_interpretador(python: str | None) -> str | None:
+    """Resolve o `command` do manifesto, ou devolve None para abortar.
+
+    Antes isto era opcional e o manifesto saía com "python" quando a flag não
+    vinha. Deixar de passar uma flag não pode produzir um pacote que instala e
+    não abre: o padrão agora é descobrir, e não há caminho que termine em
+    "python".
+    """
+    escolhidos = [python] if python else candidatos()
+    if python and not Path(python).exists():
+        print(f"Interpretador não encontrado: {python}", file=sys.stderr)
+        return None
+    if not python:
+        print("Escolhendo o interpretador (fora da Store primeiro)…")
+
+    for alvo in escolhidos:
+        if not conferir_interpretador(alvo):
+            continue
+        comando = sem_espacos(alvo)
         if comando is None:
-            print(f"  O caminho tem espaços e não há nome curto 8.3 para ele:\n"
-                  f"    {python}\n"
-                  f"  O Claude Desktop quebraria o comando no primeiro espaço.",
+            print(f"  {alvo}\n  tem espaços e não há nome curto 8.3; o Claude "
+                  f"Desktop quebraria o comando no primeiro espaço.",
                   file=sys.stderr)
-            return 1
-        if comando != python:
+            continue
+        if comando != alvo:
             print(f"  caminho tem espaço; usando o nome curto: {comando}")
             if not conferir_interpretador(comando):
-                return 1
-        MANIFESTO["server"]["mcp_config"]["command"] = comando
+                continue
         versao = subprocess.run([comando, "--version"], capture_output=True,
                                 text=True).stdout.strip()
-        print(f"  fixado em {versao}")
+        na_store = "WindowsApps" in comando or "WINDOW~1" in comando.upper()
+        print(f"  fixado em {versao}: {comando}")
+        if na_store:
+            print("  AVISO: é Python da Microsoft Store. O caminho muda quando "
+                  "a Store atualizar o pacote, e a extensão para de abrir.")
+        return comando
+
+    print("Nenhum interpretador servível. Passe --python com um caminho "
+          "absoluto.", file=sys.stderr)
+    return None
+
+
+def empacotar(python: str | None = None) -> int:
+    comando = fixar_interpretador(python)
+    if comando is None:
+        return 1
+    MANIFESTO["server"]["mcp_config"]["command"] = comando
 
     if not BANCO.exists():
         print(f"Acervo não encontrado em {BANCO}. Rode o pipeline antes.", file=sys.stderr)

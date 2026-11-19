@@ -66,3 +66,44 @@ def test_os_orquestradores_nao_lancam_por_sys_executable():
                 "%s:%d usa sys.executable; para lançar filho use "
                 "interprete.interpretador(): %s"
                 % (os.path.basename(caminho), n, crua))
+
+
+# --------------------------------------------------------------------------
+# O interpretador que vai GRAVADO no manifesto da extensao e outro problema:
+# nao e o que lanca filho aqui, e o que o Claude Desktop vai lancar na maquina
+# do usuario. Erra de um jeito proprio e silencioso.
+# --------------------------------------------------------------------------
+
+def test_o_manifesto_nunca_sai_com_o_nome_solto_python():
+    """O defeito que instala e nao abre.
+
+    `"command": "python"` resolve no terminal e nao no Claude Desktop, cujo
+    PATH e outro. O empacotamento passa, o manifesto valida, o .mcpb instala
+    -- e a extensao nao abre, sem erro em lugar nenhum que se pense em olhar.
+    Ja aconteceu neste projeto e no acervo-cnj.
+    """
+    import empacotar_mcpb as emp
+    comando = emp.MANIFESTO["server"]["mcp_config"]["command"]
+    assert comando not in ("python", "python.exe", "python3", "py"), (
+        "o molde do manifesto traz o nome solto %r" % comando)
+
+
+def test_o_manifesto_recebe_caminho_absoluto_e_sem_espaco():
+    """Duas condicoes que o Claude Desktop impoe, e uma que a Store impoe.
+
+    Absoluto porque o PATH do aplicativo nao e o do terminal. Sem espaco
+    porque ele quebra o `command` no primeiro deles -- um interpretador em
+    "C:/Users/Fulano Silva/..." vira o comando "C:/Users/Fulano". E de
+    preferencia fora da Store, porque o caminho do pacote MSIX muda quando a
+    Store atualiza, e ai a extensao para de abrir sozinha.
+    """
+    import os as _os
+    import empacotar_mcpb as emp
+    escolhido = emp.fixar_interpretador(None)
+    assert escolhido, "nenhum interpretador servivel nesta maquina"
+    assert _os.path.isabs(escolhido), escolhido
+    assert " " not in escolhido, escolhido
+    assert _os.path.exists(escolhido), escolhido
+    assert "windowsapps" not in escolhido.lower(), (
+        "escolheu Python da Store (%s) havendo alternativa; o caminho do "
+        "pacote MSIX muda na atualizacao" % escolhido)
