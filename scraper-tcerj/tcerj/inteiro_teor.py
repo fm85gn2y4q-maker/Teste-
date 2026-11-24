@@ -248,10 +248,25 @@ async def coletar(
             try:
                 resposta = await cliente.obter(url)
             except ErroHttp as erro:
-                # 404 é ausência estrutural — o Tribunal não publicou. Os
-                # demais são transitórios e merecem nova tentativa depois.
-                estrutural = getattr(erro, "status", None) == 404
-                anotar("http_404" if estrutural else "erro_temporario", str(erro))
+                # 404 é ausência estrutural — o Tribunal não publicou.
+                #
+                # 400 também é, e tratá-lo como transitório custava caro: a API
+                # de documento recusa certas combinações de número e ano, e o
+                # resultado não muda com o tempo. Medido em 23/11/2026, o mesmo
+                # acórdão-46999/2022 devolveu 400 em duas tentativas seguidas
+                # enquanto um acórdão válido devolvia 200. Marcados como
+                # `erro_temporario`, cerca de 60 documentos voltavam à fila em
+                # TODA execução: 60 requisições inúteis por rodada contra um
+                # servidor público, e uma linha "falhas: 75" que escondia
+                # qualquer falha nova no meio do resíduo.
+                #
+                # Status próprio, e não `http_404`, para não dizer "o Tribunal
+                # não publicou" sobre documento que ele pode ter publicado com
+                # outra numeração.
+                codigo = getattr(erro, "status", None)
+                estrutural = codigo in (400, 404)
+                status = f"http_{codigo}" if estrutural else "erro_temporario"
+                anotar(status, str(erro))
                 log.warning("Falha em %s: %s", oficial, erro)
                 contagem["falhas"] += 1
                 continue

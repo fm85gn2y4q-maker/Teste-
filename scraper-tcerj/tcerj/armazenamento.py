@@ -373,8 +373,11 @@ class Armazenamento:
         # em 2026, o registro de ato de pessoal, que é 91% dos acórdãos e não
         # traz tese. Fica no banco como referência (o acórdão existe e foi
         # visto), mas não volta à fila de download a cada execução.
+        # `http_400` entra na lista pelo mesmo motivo do 404: a API de
+        # documento recusa a requisição, e recusa sempre — repetir não muda.
         sql.append("    AND o.status_coleta NOT IN "
-                   "('http_404', 'sem_numero_acordao', 'fora_do_recorte')")
+                   "('http_404', 'http_400', 'sem_numero_acordao', "
+                   "'fora_do_recorte')")
         sql.append(")")
         sql.append(
             "GROUP BY oficial HAVING oficial NOT IN (SELECT documento_id FROM paginas)"
