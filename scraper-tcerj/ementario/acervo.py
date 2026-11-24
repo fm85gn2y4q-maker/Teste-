@@ -900,8 +900,24 @@ class Acervo:
                 "relatório, as alegações de defesa, a instrução técnica, o parecer do "
                 "MPC, precedentes transcritos e o voto. Um trecho isolado pode ser o "
                 "oposto do que o Tribunal decidiu: verifique de onde ele vem.",
-                "Deliberações e Resoluções não estão no acervo — o TCE-RJ as publica "
-                "em atosoficiais.com.br, fora deste portal.",
+                # Este limite dizia o contrário do que o acervo faz, e era o pior
+                # erro possível numa auto-descrição: mandava não responder sobre
+                # o que está aqui. Medido em 23/11/2026, `pesquisar_normas`
+                # devolveu a Deliberação nº 185/1994 enquanto esta linha afirmava
+                # que deliberações não estão no acervo, e encaminhava para fora.
+                # Sem ano cravado de propósito: o período de cada espécie é
+                # medido e vive em `acervo_normativo`.
+                "Deliberações, Resoluções, Atos Normativos, Portarias e Notas "
+                "Técnicas do Tribunal ESTÃO neste acervo, com texto por página: "
+                "use `pesquisar_normas`, `ler_norma`, `situacao_do_ato` e "
+                "`historico_do_ato`. Quanto há de cada espécie e até quando cada "
+                "série vai está em `acervo_normativo` — confira ali antes de "
+                "afirmar que um ato não existe.",
+                "O que o acervo normativo NÃO alcança é o que o Tribunal publicou "
+                "depois do corte da fonte: a partir daí os atos saem em "
+                "atosoficiais.com.br, que este acervo não coleta. Para ato "
+                "posterior ao período declarado em `acervo_normativo`, diga que "
+                "está fora do alcance — não que não existe.",
             ],
         }
 

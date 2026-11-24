@@ -369,7 +369,12 @@ Limites que não podem ser omitidos quando importarem:
   *Jurisprudência Selecionada* e o que a Pesquisa Textual do Tribunal alcançou
   em temas de licitações e contratos. A ausência de uma tese aqui NÃO prova que
   o Tribunal não a firmou.
-- Deliberações e Resoluções não estão no acervo.
+- Deliberações, Resoluções, Atos Normativos, Portarias e Notas Técnicas **estão**
+  no acervo normativo, com texto por página. O que não está é o publicado depois
+  do corte da fonte: de lá em diante o Tribunal publica em atosoficiais.com.br,
+  que este acervo não coleta. `cobertura_do_acervo` traz, em `acervo_normativo`,
+  até quando cada série vai — para ato posterior a isso, diga que está fora do
+  alcance, nunca que não existe.
 - Súmula do TCE-RJ vincula a Administração estadual e municipal fluminense no
   âmbito do controle externo; ementa de acórdão é precedente persuasivo.
 - Chame `cobertura_do_acervo` para os números do momento — o acervo cresce, e
