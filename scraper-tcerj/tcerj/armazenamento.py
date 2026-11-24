@@ -356,6 +356,25 @@ class Armazenamento:
             "         d.tipo || '-' || d.numero || '-' || d.ano AS oficial",
             "  FROM documentos d",
             "  WHERE d.numero IS NOT NULL AND d.ano IS NOT NULL",
+            # A lista de status recusados tem de valer nos DOIS ramos da união.
+            # Valendo só no de `documentos_oficiais`, todo documento com ementa
+            # curada ficava imune à regra de não repetir e voltava à fila em
+            # cada execução: medido em 23/11/2026, 12 súmulas, 14 respostas a
+            # consulta, 3 indefinidos e 1 acórdão, todos já marcados
+            # `http_404`, reapareciam indefinidamente. O status mora na outra
+            # tabela, então a exclusão aqui é por NOT EXISTS.
+            #
+            # `fora_do_recorte` NÃO entra nesta lista, de propósito: ele diz
+            # que a DESCOBERTA deixou o ato de fora (registro de pessoal), e
+            # isso não deve impedir o download de um documento que o Serviço
+            # de Jurisprudência curou — há acórdãos de aposentadoria com tese
+            # citável justamente na curadoria.
+            "    AND NOT EXISTS (",
+            "      SELECT 1 FROM documentos_oficiais o2",
+            "      WHERE o2.id = d.tipo || '-' || d.numero || '-' || d.ano",
+            "        AND o2.status_coleta IN",
+            "            ('http_404', 'http_400', 'sem_numero_acordao')",
+            "    )",
         ]
         parametros: list[Any] = []
         if tipo:
