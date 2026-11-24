@@ -436,13 +436,13 @@ def construir_parser() -> argparse.ArgumentParser:
     p.add_argument("--ate", help="data ISO da sessão mais recente (2026-12-31)")
     p.add_argument("--sem-atos-de-pessoal", action="store_true",
                    help="descarta aposentadoria, pensão, admissão e afins. "
-                        "São ~90% do que o Tribunal julga, não firmam tese, e "
+                        "São ~90%% do que o Tribunal julga, não firmam tese, e "
                         "trazem nome de servidor com matrícula e proventos "
                         "para um acervo que existe para citar precedente.")
     p.add_argument("--sem-pessoal", action="store_true",
                    help="exclui registro de ato de pessoal (aposentadoria, "
                         "pensão, contratação por prazo determinado e afins). "
-                        "Em 2026 são 91% dos acórdãos, sem tese para citar e "
+                        "Em 2026 são 91%% dos acórdãos, sem tese para citar e "
                         "com nome e proventos de servidor no texto.")
     p.add_argument("--por-mes", action="store_true",
                    help="fatia o intervalo mês a mês. Um ano inteiro passa do "
