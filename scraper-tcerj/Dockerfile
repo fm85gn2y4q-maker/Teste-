@@ -1,6 +1,6 @@
 # Imagem do Ementário para hospedagem (Cloud Run, Render, Fly e afins).
 #
-# O acervo viaja dentro da imagem: 2,7 GB de SQLite lido em modo somente-
+# O acervo viaja dentro da imagem: ~1,9 GiB de SQLite lido em modo somente-
 # leitura, e assim não há banco externo nem volume para manter. Parece muito
 # para um plano gratuito, mas o que ele restringe é disco PERSISTENTE — e aqui
 # não há: o arquivo é camada de imagem, imutável, e o filesystem efêmero basta.
@@ -26,8 +26,8 @@ COPY ementario/ ./ementario/
 # construção do serviço de hospedagem: nem todo serviço repassa argumentos de
 # build, e depender disso deixava a imagem sem acervo por um motivo invisível.
 # Publicar um acervo novo é trocar estas duas linhas.
-ARG ACERVO_URL=https://github.com/fm85gn2y4q-maker/Teste-/releases/download/acervo-v3.4.0/ementario-tcerj-v3.4.0.db.gz
-ARG ACERVO_SHA256=e75ca1062defdb5e0c8257274a655f0663f0d9a7848bbaa02d704ff882da5359
+ARG ACERVO_URL=https://github.com/fm85gn2y4q-maker/Teste-/releases/download/acervo-v3.5.0/ementario-tcerj-v3.5.0.db.gz
+ARG ACERVO_SHA256=093c14b3ebdbdf85d9f2715b67c920dc6a097df0def0b8448d67875d9fa2a376
 COPY baixar_acervo.py ./
 RUN python baixar_acervo.py "$ACERVO_URL" dados/tcerj.sqlite "$ACERVO_SHA256"
 
