@@ -84,7 +84,10 @@ class Config:
         "Chrome/125.0 Safari/537.36 (pesquisa-academica; contato via repositorio)"
     )
     respeitar_robots: bool = True
-    diretorio_saida: str = "dados"
+    # "base" porque "dados" e uma juncao para o HD externo, onde mora a copia
+    # de agosto. O padrao apontando para la fazia qualquer comando sem --banco
+    # gravar na base superada, em silencio.
+    diretorio_saida: str = "base"
 
     # Executável do navegador a usar no lugar do que o Playwright baixa (por
     # exemplo, um Chrome já instalado na máquina). Também pode vir da variável

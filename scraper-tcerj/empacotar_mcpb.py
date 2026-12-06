@@ -5,10 +5,15 @@ extensão roda o servidor localmente por stdio, instalada com um duplo clique,
 sem túnel e sem depender do PC estar publicando nada.
 
 O pacote leva as dependências junto (`server/lib`), porque o Claude Desktop
-não instala nada: só executa o que está dentro. Leva também o acervo, para a
-extensão funcionar sozinha.
+não instala nada: só executa o que está dentro.
 
-    python empacotar_mcpb.py
+O ACERVO NÃO VAI DENTRO. A extensão o aponta por `EMENTARIO_BANCO`, porque a
+base passa de 2 GiB: embutí-la dobraria o uso de disco e a congelaria na
+versão do dia do empacotamento. Por referência, a extensão serve sempre a base
+atual, e recoletar não exige reinstalar nada. Para um pacote portável, que se
+leve a outra máquina, use `--com-acervo`.
+
+    python empacotar_mcpb.py --python <interpretador>
 
 Gera `dist/ementario.mcpb`.
 """
@@ -22,15 +27,30 @@ import sys
 import zipfile
 from pathlib import Path
 
+# Sem console, o stdout do Windows e cp1252 e qualquer acentuacao desta saida
+# derruba o script -- aqui derrubou DEPOIS de o pacote estar pronto, com codigo
+# de erro, o que faria uma automacao concluir que o empacotamento falhou.
+for _f in (sys.stdout, sys.stderr):
+    try:
+        _f.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+
 RAIZ = Path(__file__).resolve().parent
 CONSTRUCAO = RAIZ / "build" / "mcpb"
 DESTINO = RAIZ / "dist" / "ementario.mcpb"
-BANCO = RAIZ / "dados" / "tcerj.sqlite"
+BANCO = RAIZ / "base" / "tcerj.sqlite"
 
-# Versões de Python para as quais as dependências são empacotadas. O Claude
-# Desktop não usa o interpretador do projeto: ele pega o primeiro `python` do
-# PATH dele, que aqui é o 3.13. Como `pydantic_core` é binário compilado, um
-# .pyd de cp312 não carrega no 3.13 — daí um conjunto por versão.
+# Versões de Python para as quais as dependências são empacotadas quando NÃO
+# se fixa o interpretador. O Claude Desktop, nesse caso, pega o primeiro
+# `python` do PATH dele, e não se sabe qual é: `pydantic_core` é binário
+# compilado, um .pyd de cp312 não carrega no 3.13, daí um conjunto por versão.
+#
+# Com `--python`, esta lista NÃO é usada: o conjunto é o da versão daquele
+# interpretador, consultada nele. Cravar as duas coisas em lugares diferentes
+# já custou um pacote inútil — o de julho saiu com py312/py313/py314 e o
+# manifesto fixado no 3.11 da Store, que procura lib/py311, não acha e
+# encerra. Instala limpo e morre na primeira pergunta.
 VERSOES = ("3.12", "3.13", "3.14")
 
 ENTRADA = '''"""Ponto de entrada da extensão: sobe o Ementário por stdio."""
@@ -83,7 +103,7 @@ MANIFESTO = {
     "manifest_version": "0.2",
     "name": "ementario",
     "display_name": "Ementário",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "description": "Jurisprudência do TCE-RJ: acórdãos, súmulas e respostas a consulta.",
     "long_description": (
         "Consulta o acervo de jurisprudência do Tribunal de Contas do Estado do "
@@ -105,9 +125,22 @@ MANIFESTO = {
             "env": {"PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"},
         },
     },
+    # As dez que o servidor registra SEM o acervo normativo. As sete de norma
+    # (pesquisar_normas, pesquisar_dispositivos, notas_tecnicas_sobre,
+    # situacao_do_ato, historico_do_ato, ler_norma, listar_normas) só existem
+    # quando NORMAS_BANCO aponta para um arquivo que exista, e não há cópia
+    # local dele: declará-las aqui anunciaria ferramenta que não vai subir.
     "tools": [
         {"name": "pesquisar_jurisprudencia",
          "description": "Pesquisa a jurisprudência do TCE-RJ por palavras da ementa."},
+        {"name": "pesquisar_inteiro_teor",
+         "description": "Procura no texto integral dos acórdãos, não só na ementa."},
+        {"name": "panorama_do_tema",
+         "description": "Como o Tribunal decidiu um tema, por ano e por relator."},
+        {"name": "sumulas_sobre",
+         "description": "Súmulas do TCE-RJ sobre um assunto."},
+        {"name": "ler_paginas",
+         "description": "Lê páginas do inteiro teor de um documento."},
         {"name": "obter_documento",
          "description": "Devolve a ementa completa de um documento localizado."},
         {"name": "listar_documentos",
@@ -225,7 +258,7 @@ def conferir_interpretador(exe: str) -> bool:
     return False
 
 
-def empacotar(python: str | None = None) -> int:
+def empacotar(python: str | None = None, com_acervo: bool = False) -> int:
     if python:
         if not Path(python).exists():
             print(f"Interpretador não encontrado: {python}", file=sys.stderr)
@@ -254,6 +287,22 @@ def empacotar(python: str | None = None) -> int:
                                 text=True).stdout.strip()
         print(f"  fixado em {versao}")
 
+        # A versão vem DELE, não de uma lista escrita aqui. É a única forma de
+        # o conjunto de dependências não divergir do interpretador que vai
+        # executá-las — e a divergência não aparece no build, aparece na
+        # primeira pergunta do usuário.
+        curta = subprocess.run(
+            [comando, "-I", "-c",
+             "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')"],
+            capture_output=True, text=True).stdout.strip()
+        if not curta:
+            print("  não consegui ler a versão do interpretador.", file=sys.stderr)
+            return 1
+        versoes = (curta,)
+        print(f"  dependências serão empacotadas só para {curta}")
+    else:
+        versoes = VERSOES
+
     if not BANCO.exists():
         print(f"Acervo não encontrado em {BANCO}. Rode a coleta antes.", file=sys.stderr)
         return 1
@@ -272,7 +321,7 @@ def empacotar(python: str | None = None) -> int:
 
     exigencias = _exigencias()
     print("  dependências:", ", ".join(exigencias))
-    for versao in VERSOES:
+    for versao in versoes:
         marca = "py" + versao.replace(".", "")
         print(f"Instalando as dependências para Python {versao}…")
         resultado = subprocess.run(
@@ -282,10 +331,17 @@ def empacotar(python: str | None = None) -> int:
             capture_output=True, text=True, encoding="utf-8", errors="replace",
         )
         if resultado.returncode != 0:
+            shutil.rmtree(servidor / "lib" / marca, ignore_errors=True)
+            if len(versoes) == 1:
+                # Com o interpretador fixado há uma só versão que importa, e
+                # sem ela o pacote sobe sem poder importar nada. Falhar aqui,
+                # não na máquina dele.
+                print(f"  sem pacotes para {versao}: "
+                      f"{resultado.stderr.strip()[-200:]}", file=sys.stderr)
+                return 1
             # Uma versão sem rodas publicadas ainda não é motivo para desistir:
             # o pacote continua servindo as demais.
             print(f"  aviso: sem pacotes para {versao}, seguindo sem ela.")
-            shutil.rmtree(servidor / "lib" / marca, ignore_errors=True)
 
     disponiveis = sorted(p.name for p in (servidor / "lib").glob("py*"))
     if not disponiveis:
@@ -293,9 +349,33 @@ def empacotar(python: str | None = None) -> int:
         return 1
     print("  versões no pacote:", ", ".join(disponiveis))
 
-    print("Copiando o acervo…")
-    (CONSTRUCAO / "dados").mkdir()
-    shutil.copy2(BANCO, CONSTRUCAO / "dados" / "tcerj.sqlite")
+    if com_acervo:
+        tamanho = BANCO.stat().st_size / 2**30
+        print(f"Copiando o acervo ({tamanho:.2f} GiB)…")
+        (CONSTRUCAO / "dados").mkdir()
+        shutil.copy2(BANCO, CONSTRUCAO / "dados" / "tcerj.sqlite")
+    else:
+        # O acervo fica onde está e a extensão o aponta. Copiar 2 GiB para
+        # dentro do .mcpb dobra o uso de disco e, pior, CONGELA a base: cada
+        # recoleta passaria a exigir reempacotar e reinstalar centenas de MB.
+        # Por referência, o que a extensão serve é sempre a base atual.
+        #
+        # O caminho vai na forma curta quando tiver espaço. O Claude Desktop
+        # quebra o `command` do manifesto nos espaços; se fizer o mesmo com o
+        # valor de uma variável, o servidor sobe apontando para um arquivo que
+        # não existe — e o sintoma seria acervo vazio, não erro.
+        referencia = sem_espacos(str(BANCO.resolve()))
+        if referencia is None:
+            print(
+                f"  O caminho do acervo tem espaços e não há nome curto 8.3:\n"
+                f"    {BANCO}\n"
+                f"  Use --com-acervo para embutir a base no pacote.",
+                file=sys.stderr,
+            )
+            return 1
+        MANIFESTO["server"]["mcp_config"]["env"]["EMENTARIO_BANCO"] = referencia
+        print(f"Acervo por referência: {referencia}")
+        print(f"  ({BANCO.stat().st_size / 2**30:.2f} GiB, fora do pacote)")
 
     (CONSTRUCAO / "manifest.json").write_text(
         json.dumps(MANIFESTO, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -335,4 +415,12 @@ if __name__ == "__main__":
              "escolher pelo PATH. Use quando o Python que ele acha primeiro "
              "não servir.",
     )
-    raise SystemExit(empacotar(parser.parse_args().python))
+    parser.add_argument(
+        "--com-acervo",
+        action="store_true",
+        help="embute a base no pacote em vez de apontá-la por EMENTARIO_BANCO. "
+             "Pacote portável, mas pesado, e o acervo nele não acompanha as "
+             "recoletas seguintes.",
+    )
+    argumentos = parser.parse_args()
+    raise SystemExit(empacotar(argumentos.python, argumentos.com_acervo))

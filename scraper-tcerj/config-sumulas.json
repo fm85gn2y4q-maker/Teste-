@@ -34,6 +34,6 @@
   "tentativas": 4,
   "user_agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0 Safari/537.36 (pesquisa-academica; contato via repositorio)",
   "respeitar_robots": true,
-  "diretorio_saida": "dados",
+  "diretorio_saida": "base",
   "caminho_navegador": null
 }

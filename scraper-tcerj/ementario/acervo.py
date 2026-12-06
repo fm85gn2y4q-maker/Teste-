@@ -662,7 +662,9 @@ class Acervo:
             else:
                 fora += l["n"]
 
-        # Sinais de dissenso: acórdãos que casam o tema E carregam a marca.
+        # Sinais de dissenso: documentos que casam o tema E carregam a marca.
+        # Documentos, nao acordaos: o indice de paginas cobre tambem as
+        # respostas a consulta.
         # Duas subconsultas, cada uma com seu MATCH, cruzadas pelo documento.
         sinais = []
         for marca, rotulo in SINAIS_DE_DISSENSO:
@@ -676,7 +678,7 @@ class Acervo:
                 (expressao, f'"{marca}"'),
             ).fetchone()[0]
             if n:
-                sinais.append({"sinal": rotulo, "acordaos": n})
+                sinais.append({"sinal": rotulo, "documentos": n})
 
         anos = sorted(por_ano.values(), key=lambda f: f["ano"], reverse=True)
         return {
@@ -794,7 +796,12 @@ class Acervo:
         # diz onde começa convida a tratar ausência como inexistência.
         periodos = {
             ("Jurisprudência Selecionada" if l["sel"] else "Pesquisa Textual"): {
-                "acordaos": l["n"], "periodo": f"{l['de']}–{l['ate']}",
+                # "documentos", nao "acordaos": o COUNT(*) abaixo nao filtra
+                # espécie, e soma resposta a consulta e súmula junto. O rótulo
+                # antigo dizia acórdão e entregava o total -- numero certo com
+                # nome errado, que é o jeito mais discreto de sair errado numa
+                # peça.
+                "documentos": l["n"], "periodo": f"{l['de']}–{l['ate']}",
             }
             for l in self.conexao.execute(
                 "SELECT COUNT(*) n, MIN(o.ano) de, MAX(o.ano) ate,"
@@ -804,7 +811,7 @@ class Acervo:
             )
         }
         por_ano = [
-            {"ano": l["ano"], "acordaos": l["n"]}
+            {"ano": l["ano"], "documentos": l["n"]}
             for l in self.conexao.execute(
                 "SELECT ano, COUNT(*) n FROM documentos_oficiais "
                 "WHERE paginas_total > 0 GROUP BY ano ORDER BY ano"
@@ -847,7 +854,7 @@ class Acervo:
                 "paginas": paginas,
                 "caracteres": caracteres,
                 "periodo_por_origem": periodos,
-                "acordaos_por_ano": por_ano,
+                "documentos_por_ano": por_ano,
                 "pendencias": pendencias,
                 "observacao": "Acórdãos e Respostas a Consulta têm inteiro teor. "
                               "Súmulas e questões de ordem existem apenas como "
