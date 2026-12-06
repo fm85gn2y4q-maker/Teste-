@@ -87,7 +87,12 @@ def main() -> None:
     if not (TESSDATA / f"{IDIOMA}.traineddata").exists():
         sys.exit(f"falta {IDIOMA}.traineddata em {TESSDATA}")
 
-    alvos = sorted(int(p.stem) for p in PDFS.glob("*.pdf")
+    # O nome do arquivo é o identificador, e ele NÃO é sempre numérico: as
+    # manifestações do CONUNI vêm como "1003.pdf" e as referenciais como
+    # "ref1097.pdf". Forçar int() aqui quebrava com ValueError, e o defeito
+    # ficou escondido de agosto a dezembro de 2026 porque só aparece quando
+    # chega um PDF novo sem camada de texto — nos outros dias não há alvo.
+    alvos = sorted(p.stem for p in PDFS.glob("*.pdf")
                    if not (SAIDA / f"{p.stem}.json").exists())
     alvos = [i for i in alvos if _precisa(i)]
     print(f"{len(alvos)} PDFs para reconhecer, {TRABALHADORES} processos")
