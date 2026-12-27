@@ -23,8 +23,8 @@ COPY agu/ ./agu/
 # construção do serviço: nem todo serviço repassa argumentos de build, e
 # depender disso deixa a imagem sem acervo por um motivo invisível.
 # Publicar acervo novo é trocar estas duas linhas.
-ARG ACERVO_URL=https://github.com/fm85gn2y4q-maker/Teste-/releases/download/consultivo-agu-v1.6.0/consultivo-agu-v1.6.0.db.gz
-ARG ACERVO_SHA256=11d36031c5de0aeefebd67a91ad97e3640f6d6f8b8f4f0ff0c6535cfd17e2e95
+ARG ACERVO_URL=https://github.com/fm85gn2y4q-maker/Teste-/releases/download/consultivo-agu-v1.7.0/consultivo-agu-v1.7.0.db.gz
+ARG ACERVO_SHA256=c2a5da4a78a3b4d70c574b075572e1bc4cabfd6d9ec414d26f60ae3fd2e4fca2
 COPY baixar_acervo.py ./
 RUN python baixar_acervo.py "$ACERVO_URL" dados/agu_consultivo.db "$ACERVO_SHA256"
 
