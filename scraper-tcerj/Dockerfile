@@ -26,8 +26,8 @@ COPY ementario/ ./ementario/
 # construção do serviço de hospedagem: nem todo serviço repassa argumentos de
 # build, e depender disso deixava a imagem sem acervo por um motivo invisível.
 # Publicar um acervo novo é trocar estas duas linhas.
-ARG ACERVO_URL=https://github.com/fm85gn2y4q-maker/Teste-/releases/download/acervo-v3.5.0/ementario-tcerj-v3.5.0.db.gz
-ARG ACERVO_SHA256=093c14b3ebdbdf85d9f2715b67c920dc6a097df0def0b8448d67875d9fa2a376
+ARG ACERVO_URL=https://github.com/fm85gn2y4q-maker/Teste-/releases/download/acervo-v3.6.0/ementario-tcerj-v3.6.0.db.gz
+ARG ACERVO_SHA256=289553862dcdf021e722ad9731575b7307871994bca203fa165489e8f53e6ccf
 COPY baixar_acervo.py ./
 RUN python baixar_acervo.py "$ACERVO_URL" dados/tcerj.sqlite "$ACERVO_SHA256"
 
